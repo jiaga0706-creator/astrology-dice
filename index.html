@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>占星骰</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Pro:ital,wght@0,400;1,400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #07080f;
+      --bg2: rgba(255,255,255,0.04);
+      --bg3: rgba(255,255,255,0.06);
+      --border: rgba(255,255,255,0.09);
+      --border2: rgba(255,255,255,0.18);
+      --text: #ede8f5;
+      --text2: #9b90b8;
+      --text3: #554f6a;
+      --gold: #c9a76c;
+      --gold2: #e8c98a;
+    }
+
+    html, body {
+      min-height: 100%;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Crimson Pro', Georgia, serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 3rem 1.5rem 5rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* ── canvas starfield ── */
+    #starfield {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* ── nebula glow ── */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 30%, rgba(80,40,120,0.18) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 35% at 80% 70%, rgba(20,60,110,0.15) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 30% at 55% 50%, rgba(10,30,80,0.1) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    /* ── header ── */
+    .header {
+      text-align: center;
+      margin-bottom: 3rem;
+    }
+
+    .header-symbol {
+      font-size: 22px;
+      color: var(--gold);
+      letter-spacing: 0.5em;
+      display: block;
+      margin-bottom: 1rem;
+      opacity: 0.85;
+    }
+
+    .header h1 {
+      font-family: 'Cinzel', serif;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    .header p {
+      font-size: 15px;
+      color: var(--text2);
+      font-style: italic;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── dice grid ── */
+    .dice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .die-card {
+      background: var(--bg2);
+      border: 0.5px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem 0.75rem 1.25rem;
+      text-align: center;
+      transition: border-color 0.3s;
+      backdrop-filter: blur(4px);
+    }
+
+    .die-card.rolling {
+      border-color: var(--border2);
+      animation: diePulse 0.35s ease-in-out infinite alternate;
+    }
+
+    @keyframes diePulse {
+      from { transform: translateY(0) rotate(-1.5deg) scale(1); }
+      to   { transform: translateY(-5px) rotate(1.5deg) scale(1.02); }
+    }
+
+    .die-card.landed {
+      border-color: rgba(201,167,108,0.4);
+      animation: land 0.45s cubic-bezier(0.22,1,0.36,1);
+    }
+
+    @keyframes land {
+      from { transform: scale(1.07); }
+      to   { transform: scale(1); }
+    }
+
+    .die-label {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      color: var(--text3);
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+
+    .die-symbol {
+      font-size: 32px;
+      line-height: 1;
+      display: block;
+      margin-bottom: 0.75rem;
+      min-height: 40px;
+      color: var(--gold);
+      transition: color 0.3s;
+    }
+
+    .die-symbol.blank {
+      color: var(--text3);
+      opacity: 0.5;
+    }
+
+    .die-result {
+      font-family: 'Cinzel', serif;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      min-height: 18px;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+
+    .die-desc {
+      font-size: 12px;
+      color: var(--text3);
+      font-style: italic;
+      min-height: 16px;
+      transition: color 0.3s;
+    }
+
+    /* ── roll button ── */
+    .btn-wrap {
+      text-align: center;
+      margin-bottom: 2rem;
+    }
+
+    .roll-btn {
+      padding: 0.8rem 3.5rem;
+      font-family: 'Cinzel', serif;
+      font-size: 13px;
+      letter-spacing: 0.18em;
+      background: transparent;
+      color: var(--gold2);
+      border: 0.5px solid var(--gold);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    .roll-btn:hover {
+      background: rgba(201,167,108,0.08);
+    }
+
+    .roll-btn:active { transform: scale(0.97); }
+    .roll-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    /* ── reading ── */
+    .reading-block {
+      background: var(--bg3);
+      border: 0.5px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem 1.75rem;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity 0.5s, transform 0.5s;
+      backdrop-filter: blur(4px);
+    }
+
+    .reading-block.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .reading-label {
+      font-family: 'Cinzel', serif;
+      font-size: 10px;
+      letter-spacing: 0.2em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 0.6rem;
+    }
+
+    .reading-combo {
+      font-size: 13px;
+      color: var(--text3);
+      letter-spacing: 0.05em;
+      margin-bottom: 0.75rem;
+    }
+
+    .reading-text {
+      font-size: 17px;
+      line-height: 1.85;
+      color: var(--text);
+      font-style: italic;
+    }
+
+    .divider {
+      text-align: center;
+      margin: 2rem 0 0;
+      color: var(--text3);
+      font-size: 13px;
+      letter-spacing: 0.4em;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 2.5rem;
+      font-size: 12px;
+      color: var(--text3);
+      letter-spacing: 0.08em;
+    }
+
+    @media (max-width: 420px) {
+      body { padding: 2rem 1rem 3rem; }
+      .header h1 { font-size: 20px; }
+      .dice-grid { gap: 0.6rem; }
+      .die-card { padding: 1.25rem 0.5rem 1rem; }
+      .die-symbol { font-size: 26px; }
+      .die-result { font-size: 11px; }
+      .reading-block { padding: 1.25rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="starfield"></canvas>
+
+<div class="app">
+  <header class="header">
+    <span class="header-symbol">☽ ✦ ☉</span>
+    <h1>占星骰</h1>
+    <p>心裡思考你想問的問題</p>
+    <p style="margin-top:4px;">按下擲骰子按鈕</p>
+  </header>
+
+  <div class="dice-grid">
+    <div class="die-card" id="card-planet">
+      <div class="die-label">行星</div>
+      <span class="die-symbol blank" id="sym-planet">☿</span>
+      <div class="die-result" id="res-planet">—</div>
+      <div class="die-desc" id="desc-planet"></div>
+    </div>
+    <div class="die-card" id="card-sign">
+      <div class="die-label">星座</div>
+      <span class="die-symbol blank" id="sym-sign">✦</span>
+      <div class="die-result" id="res-sign">—</div>
+      <div class="die-desc" id="desc-sign"></div>
+    </div>
+    <div class="die-card" id="card-house">
+      <div class="die-label">宮位</div>
+      <span class="die-symbol blank" id="sym-house">⌂</span>
+      <div class="die-result" id="res-house">—</div>
+      <div class="die-desc" id="desc-house"></div>
+    </div>
+  </div>
+
+  <div class="btn-wrap">
+    <button class="roll-btn" id="roll-btn" onclick="rollDice()">擲 骰</button>
+  </div>
+
+  <div class="reading-block" id="reading-block">
+    <div class="reading-label">星語解讀</div>
+    <div class="reading-combo" id="reading-combo"></div>
+    <div class="reading-text" id="reading-text"></div>
+  </div>
+
+  <div class="divider">· · ✦ · ·</div>
+
+  <footer class="footer">
+    <p>每一次擲骰，都是宇宙給你的訊息</p>
+  </footer>
+</div>
+
+<script>
+/* ── starfield ── */
+(function() {
+  const canvas = document.getElementById('starfield');
+  const ctx = canvas.getContext('2d');
+  let stars = [];
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+
+  function initStars() {
+    stars = [];
+    const count = Math.floor((canvas.width * canvas.height) / 4000);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.2 + 0.2,
+        a: Math.random(),
+        speed: Math.random() * 0.003 + 0.001,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+  }
+
+  let frame = 0;
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    frame++;
+    for (const s of stars) {
+      const alpha = s.a * (0.5 + 0.5 * Math.sin(frame * s.speed + s.phase));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+      ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+
+  resize();
+  initStars();
+  draw();
+  window.addEventListener('resize', () => { resize(); initStars(); });
+})();
+
+/* ── data ── */
+const PLANETS = [
+  { name: "太陽",   symbol: "☉", desc: "自我意志的核心" },
+  { name: "月亮",   symbol: "☽", desc: "情感直覺的歸處" },
+  { name: "水星",   symbol: "☿", desc: "思維溝通的使者" },
+  { name: "金星",   symbol: "♀", desc: "愛與美的守護者" },
+  { name: "火星",   symbol: "♂", desc: "行動欲望的驅力" },
+  { name: "木星",   symbol: "♃", desc: "擴展幸運的祝福" },
+  { name: "土星",   symbol: "♄", desc: "紀律考驗的老師" },
+  { name: "天王星", symbol: "♅", desc: "革新突破的閃電" },
+  { name: "海王星", symbol: "♆", desc: "夢想幻象的深海" },
+  { name: "冥王星", symbol: "♇", desc: "重生轉化的力量" },
+  { name: "北交點", symbol: "☊", desc: "命運方向的指引" },
+  { name: "南交點", symbol: "☋", desc: "過去業力的積累" },
+];
+
+const SIGNS = [
+  { name: "牡羊座", symbol: "♈", desc: "火象・勇敢衝勁" },
+  { name: "金牛座", symbol: "♉", desc: "土象・穩固踏實" },
+  { name: "雙子座", symbol: "♊", desc: "風象・機智靈活" },
+  { name: "巨蟹座", symbol: "♋", desc: "水象・守護滋養" },
+  { name: "獅子座", symbol: "♌", desc: "火象・熱情自信" },
+  { name: "處女座", symbol: "♍", desc: "土象・細膩分析" },
+  { name: "天秤座", symbol: "♎", desc: "風象・平衡和諧" },
+  { name: "天蠍座", symbol: "♏", desc: "水象・深邃神秘" },
+  { name: "射手座", symbol: "♐", desc: "火象・自由探索" },
+  { name: "摩羯座", symbol: "♑", desc: "土象・務實堅毅" },
+  { name: "水瓶座", symbol: "♒", desc: "風象・創新獨立" },
+  { name: "雙魚座", symbol: "♓", desc: "水象・直覺夢幻" },
+];
+
+const HOUSES = [
+  { name: "第一宮",   symbol: "Ⅰ",   desc: "自我、外貌" },
+  { name: "第二宮",   symbol: "Ⅱ",   desc: "財富、價值" },
+  { name: "第三宮",   symbol: "Ⅲ",   desc: "溝通、手足" },
+  { name: "第四宮",   symbol: "Ⅳ",   desc: "家庭、根源" },
+  { name: "第五宮",   symbol: "Ⅴ",   desc: "創意、愛情" },
+  { name: "第六宮",   symbol: "Ⅵ",   desc: "工作、健康" },
+  { name: "第七宮",   symbol: "Ⅶ",   desc: "伴侶、合作" },
+  { name: "第八宮",   symbol: "Ⅷ",   desc: "轉化、深層" },
+  { name: "第九宮",   symbol: "Ⅸ",   desc: "哲學、遠行" },
+  { name: "第十宮",   symbol: "Ⅹ",   desc: "事業、聲名" },
+  { name: "第十一宮", symbol: "XI",   desc: "友誼、理想" },
+  { name: "第十二宮", symbol: "XII",  desc: "隱藏、靈性" },
+];
+
+const READINGS = [
+  (p, s, h) => `${p.name}在${s.name}的光芒照入你的${h.name}，${p.desc}此刻正與${h.desc}的課題深深交織。`,
+  (p, s, h) => `${s.name}的${s.desc.split('・')[1]}氣息，引導著${p.name}流入${h.name}的領域，是時候正視${h.desc}帶給你的訊息。`,
+  (p, s, h) => `${p.desc}在${s.name}能量的包裹下，悄然降臨${h.name}。${h.desc}的主題，正等待你的回應。`,
+  (p, s, h) => `星盤上，${p.name}以${s.name}之姿行過${h.name}——${p.desc}，與${h.desc}共鳴，宇宙正對你低語。`,
+  (p, s, h) => `此刻的${h.name}因${p.name}而活躍，${s.name}的能量讓一切更加清晰。留意${h.desc}，那裡藏著答案。`,
+];
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+let rolling = false;
+
+function rollDice() {
+  if (rolling) return;
+  rolling = true;
+
+  const btn = document.getElementById('roll-btn');
+  btn.disabled = true;
+  btn.textContent = '星辰轉動中…';
+
+  document.getElementById('reading-block').classList.remove('visible');
+
+  const types = ['planet', 'sign', 'house'];
+  types.forEach(t => {
+    document.getElementById('card-' + t).classList.remove('landed');
+    document.getElementById('card-' + t).classList.add('rolling');
+    document.getElementById('res-' + t).textContent = '—';
+    document.getElementById('desc-' + t).textContent = '';
+    const sym = document.getElementById('sym-' + t);
+    sym.classList.add('blank');
+  });
+
+  const sets = { planet: PLANETS, sign: SIGNS, house: HOUSES };
+  const results = {};
+
+  types.forEach((type, i) => {
+    setTimeout(() => {
+      const item = pick(sets[type]);
+      results[type] = item;
+
+      const card = document.getElementById('card-' + type);
+      card.classList.remove('rolling');
+      card.classList.add('landed');
+
+      const sym = document.getElementById('sym-' + type);
+      sym.textContent = item.symbol;
+      sym.classList.remove('blank');
+
+      document.getElementById('res-' + type).textContent = item.name;
+      document.getElementById('desc-' + type).textContent = item.desc;
+
+      if (i === 2) {
+        setTimeout(() => showReading(results), 400);
+      }
+    }, 400 + i * 300);
+  });
+}
+
+function showReading(r) {
+  const fn = pick(READINGS);
+  document.getElementById('reading-combo').textContent =
+    `${r.planet.name} × ${r.sign.name} → ${r.house.name}`;
+  document.getElementById('reading-text').textContent = fn(r.planet, r.sign, r.house);
+  setTimeout(() => {
+    document.getElementById('reading-block').classList.add('visible');
+  }, 100);
+  const btn = document.getElementById('roll-btn');
+  btn.disabled = false;
+  btn.textContent = '再擲一次';
+  rolling = false;
+}
+</script>
+</body>
+</html>
