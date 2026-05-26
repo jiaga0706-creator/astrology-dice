@@ -273,6 +273,42 @@
       .die-result { font-size: 11px; }
       .reading-block { padding: 1.25rem 1rem; }
     }
+
+    /* ── modal ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: #131020;
+      border: 0.5px solid rgba(201,167,108,0.3);
+      border-radius: 20px;
+      padding: 2rem 1.75rem;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      position: relative;
+    }
+    .modal-symbol { font-size: 40px; color: var(--gold); margin-bottom: 0.75rem; display: block; }
+    .modal-name { font-family: 'Cinzel', serif; font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+    .modal-desc { font-size: 13px; color: var(--text2); margin-bottom: 1rem; }
+    .modal-detail { font-size: 15px; line-height: 1.8; color: var(--text); font-style: italic; }
+    .modal-close {
+      position: absolute; top: 1rem; right: 1rem;
+      background: none; border: none; color: var(--text3);
+      font-size: 20px; cursor: pointer; line-height: 1;
+    }
+    .modal-close:hover { color: var(--text); }
+    .die-card.has-result { cursor: pointer; }
+    .die-card.has-result:hover { border-color: rgba(201,167,108,0.3); }
+    .tap-hint { font-size: 11px; color: var(--text3); margin-top: 6px; min-height: 14px; font-style: italic; }
   </style>
 </head>
 <body>
@@ -293,18 +329,21 @@
       <span class="die-symbol blank" id="sym-planet">☿</span>
       <div class="die-result" id="res-planet">—</div>
       <div class="die-desc" id="desc-planet"></div>
+      <div class="tap-hint" id="hint-planet"></div>
     </div>
     <div class="die-card" id="card-sign">
       <div class="die-label">星座</div>
       <span class="die-symbol blank" id="sym-sign">✦</span>
       <div class="die-result" id="res-sign">—</div>
       <div class="die-desc" id="desc-sign"></div>
+      <div class="tap-hint" id="hint-sign"></div>
     </div>
     <div class="die-card" id="card-house">
       <div class="die-label">宮位</div>
       <span class="die-symbol blank" id="sym-house">⌂</span>
       <div class="die-result" id="res-house">—</div>
       <div class="die-desc" id="desc-house"></div>
+      <div class="tap-hint" id="hint-house"></div>
     </div>
   </div>
 
@@ -323,6 +362,16 @@
   <footer class="footer">
     <p>每一次擲骰，都是宇宙給你的訊息</p>
   </footer>
+
+  <div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+    <div class="modal-box">
+      <button class="modal-close" onclick="document.getElementById('modal-overlay').classList.remove('open')">✕</button>
+      <span class="modal-symbol" id="modal-symbol"></span>
+      <div class="modal-name" id="modal-name"></div>
+      <div class="modal-desc" id="modal-desc"></div>
+      <div class="modal-detail" id="modal-detail"></div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -374,56 +423,56 @@
 
 /* ── data ── */
 const PLANETS = [
-  { name: "太陽",   symbol: "☉", desc: "自我意志的核心" },
-  { name: "月亮",   symbol: "☽", desc: "情感直覺的歸處" },
-  { name: "水星",   symbol: "☿", desc: "思維溝通的使者" },
-  { name: "金星",   symbol: "♀", desc: "愛與美的守護者" },
-  { name: "火星",   symbol: "♂", desc: "行動欲望的驅力" },
-  { name: "木星",   symbol: "♃", desc: "擴展幸運的祝福" },
-  { name: "土星",   symbol: "♄", desc: "紀律考驗的老師" },
-  { name: "天王星", symbol: "♅", desc: "革新突破的閃電" },
-  { name: "海王星", symbol: "♆", desc: "夢想幻象的深海" },
-  { name: "冥王星", symbol: "♇", desc: "重生轉化的力量" },
-  { name: "北交點", symbol: "☊", desc: "命運方向的指引" },
-  { name: "南交點", symbol: "☋", desc: "過去業力的積累" },
+  { name: "太陽",   symbol: "☉", desc: "自我與認同", detail: "核心自我、意志力、人格內核。代表父親、權威人物，以及你內心恆久閃耀的個性。太陽所落宮位是你最看重、最照亮的領域。" },
+  { name: "月亮",   symbol: "☽", desc: "感受與陰影", detail: "情緒、本能、潛意識。代表母親、家庭、安全感。影響你感受快樂的能力與應激反應，具有懷舊、收藏的衍生含義。" },
+  { name: "水星",   symbol: "☿", desc: "表達與思維", detail: "語言、文字、溝通、資訊處理。影響思維邏輯、學習能力、人際交流。也代表交通、出行，以及老師、寫手等相關職業。" },
+  { name: "金星",   symbol: "♀", desc: "喜愛與擁有", detail: "愛情、美麗、感官享受。掌管人際關係、社交合作、藝術品味。正面帶來優雅魅力，負面則可能放縱懶散。" },
+  { name: "火星",   symbol: "♂", desc: "奮鬥與衝突", detail: "行動力、勇氣、能量、競爭。影響進取心、生存能力與性欲。正面積極開拓，負面則衝動魯莽、易生摩擦。" },
+  { name: "木星",   symbol: "♃", desc: "願景與方向", detail: "擴張、樂觀、信心、機遇。掌管高等教育、哲學、宗教、遠方。象徵豐盛與慷慨，但過度則浮誇放縱。" },
+  { name: "土星",   symbol: "♄", desc: "原則與擔憂", detail: "責任、紀律、秩序、限制。帶來考驗與壓力，也給予結構與持久力。正面勤勞自律，負面壓抑延遲。" },
+  { name: "天王星", symbol: "♅", desc: "抗爭與灑脫", detail: "革新、突破、反叛、獨立。代表世代性的劇烈變革，打破舊有秩序，帶來意外與創新。" },
+  { name: "海王星", symbol: "♆", desc: "夢想與失落", detail: "夢想、幻象、靈性、直覺。帶來藝術靈感與神秘感，也可能造成模糊、欺騙或自我迷失。" },
+  { name: "冥王星", symbol: "♇", desc: "秘密與執著", detail: "轉化、重生、死亡、深層力量。代表隱藏的真相與執念，能徹底摧毀舊有結構，帶來深刻蛻變。" },
+  { name: "北交點", symbol: "☊", desc: "命運與方向", detail: "靈魂此生的成長方向與使命。指引你需要發展的領域，是未來要前進的道路。" },
+  { name: "南交點", symbol: "☋", desc: "業力與過去", detail: "前世帶來的習性與舒適圈。代表你已熟悉但需要放下的模式，是靈魂積累的過去。" },
 ];
 
 const SIGNS = [
-  { name: "牡羊座", symbol: "♈", desc: "火象・勇敢衝勁" },
-  { name: "金牛座", symbol: "♉", desc: "土象・穩固踏實" },
-  { name: "雙子座", symbol: "♊", desc: "風象・機智靈活" },
-  { name: "巨蟹座", symbol: "♋", desc: "水象・守護滋養" },
-  { name: "獅子座", symbol: "♌", desc: "火象・熱情自信" },
-  { name: "處女座", symbol: "♍", desc: "土象・細膩分析" },
-  { name: "天秤座", symbol: "♎", desc: "風象・平衡和諧" },
-  { name: "天蠍座", symbol: "♏", desc: "水象・深邃神秘" },
-  { name: "射手座", symbol: "♐", desc: "火象・自由探索" },
-  { name: "摩羯座", symbol: "♑", desc: "土象・務實堅毅" },
-  { name: "水瓶座", symbol: "♒", desc: "風象・創新獨立" },
-  { name: "雙魚座", symbol: "♓", desc: "水象・直覺夢幻" },
+  { name: "牡羊座", symbol: "♈", desc: "火象・啟動", detail: "充滿能量與領導力，熱切大膽、鬥志旺盛。做事衝勁十足，但容易急躁衝動，缺乏耐心。" },
+  { name: "金牛座", symbol: "♉", desc: "土象・固定", detail: "穩定踏實、重視物質與感官享受，熱愛優美事物。可靠值得信賴，但頑固固執，害怕改變。" },
+  { name: "雙子座", symbol: "♊", desc: "風象・變動", detail: "靈巧機敏、熱中學習，表達清楚、思維迅捷。適應力強，但多變不定、難以完全信賴。" },
+  { name: "巨蟹座", symbol: "♋", desc: "水象・啟動", detail: "包容力強、戀家多情、充滿母性。重視安全感，情緒化且善於保護所愛，懷鄉戀舊。" },
+  { name: "獅子座", symbol: "♌", desc: "火象・固定", detail: "陽光自信、富創造力與領導力，熱情如火。重視自我表現，但可能傲慢專制、愛面子。" },
+  { name: "處女座", symbol: "♍", desc: "土象・變動", detail: "細膩分析、追求完美、講究秩序與精確。聰慧勤奮，但容易過分挑剔，神經質且自以為是。" },
+  { name: "天秤座", symbol: "♎", desc: "風象・啟動", detail: "追求和諧與公正，富外交手腕、迷人優雅。善與各方溝通，但缺乏自信，害怕獨處。" },
+  { name: "天蠍座", symbol: "♏", desc: "水象・固定", detail: "意志力強、精力過人、神秘有磁性。洞察力深刻，但可能報復心重、情緒強烈、難以捉摸。" },
+  { name: "射手座", symbol: "♐", desc: "火象・變動", detail: "積極樂觀、嚮往自由，充滿哲思與理想。慷慨風趣，但變動不定、大而化之、難以約束。" },
+  { name: "摩羯座", symbol: "♑", desc: "土象・啟動", detail: "堅毅耐久、目標清晰、責任感強。勤勉自律、野心勃勃，但可能過於嚴肅、孤獨且唯物。" },
+  { name: "水瓶座", symbol: "♒", desc: "風象・固定", detail: "理想主義、人道主義、前衛創新。超然世界、追求平等，但可能不切實際、過於超然冷漠。" },
+  { name: "雙魚座", symbol: "♓", desc: "水象・變動", detail: "直覺豐富、富同情心、重內在靈性。溫柔慈悲、充滿藝術氣息，但容易消極逃避、自我犧牲。" },
 ];
 
 const HOUSES = [
-  { name: "第一宮",   symbol: "Ⅰ",   desc: "自我、外貌" },
-  { name: "第二宮",   symbol: "Ⅱ",   desc: "財富、價值" },
-  { name: "第三宮",   symbol: "Ⅲ",   desc: "溝通、手足" },
-  { name: "第四宮",   symbol: "Ⅳ",   desc: "家庭、根源" },
-  { name: "第五宮",   symbol: "Ⅴ",   desc: "創意、愛情" },
-  { name: "第六宮",   symbol: "Ⅵ",   desc: "工作、健康" },
-  { name: "第七宮",   symbol: "Ⅶ",   desc: "伴侶、合作" },
-  { name: "第八宮",   symbol: "Ⅷ",   desc: "轉化、深層" },
-  { name: "第九宮",   symbol: "Ⅸ",   desc: "哲學、遠行" },
-  { name: "第十宮",   symbol: "Ⅹ",   desc: "事業、聲名" },
-  { name: "第十一宮", symbol: "XI",   desc: "友誼、理想" },
-  { name: "第十二宮", symbol: "XII",  desc: "隱藏、靈性" },
+  { name: "第一宮",   symbol: "Ⅰ",   desc: "命宮・自我", detail: "代表個性、外貌、體質與人生態度。你給他人的第一印象，以及對生命最根本的體驗方式。中心思想：「我」。" },
+  { name: "第二宮",   symbol: "Ⅱ",   desc: "財帛宮・價值", detail: "個人金錢、資產與價值觀。代表你賺錢的方式、對物質的態度，以及施與受的模式。" },
+  { name: "第三宮",   symbol: "Ⅲ",   desc: "兄弟宮・溝通", detail: "思考方式、語言文字、溝通能力。代表手足關係、短途旅行、基礎教育，以及與熟悉環境的互動。" },
+  { name: "第四宮",   symbol: "Ⅳ",   desc: "田宅宮・家庭", detail: "家庭、根源、父親與童年環境。代表內心最深處的安全感與歸屬，以及生命的結束與晚年。" },
+  { name: "第五宮",   symbol: "Ⅴ",   desc: "子女宮・創意", detail: "愛情、子女、娛樂與創造力。代表自我表達、藝術天分、享樂與投機冒險，以及你內心的喜悅。" },
+  { name: "第六宮",   symbol: "Ⅵ",   desc: "奴僕宮・健康", detail: "工作環境、健康狀況與服務他人。代表日常勞動、職場關係、身體疾病，以及對完美的追求。" },
+  { name: "第七宮",   symbol: "Ⅶ",   desc: "夫妻宮・合作", detail: "婚姻、伴侶、合夥關係。代表一切一對一的關係，包含公開的競爭對手，以及你如何與他人協調。" },
+  { name: "第八宮",   symbol: "Ⅷ",   desc: "疾厄宮・轉化", detail: "死亡、重生、他人的錢財與深層心理。代表轉化與危機，掌管遺產、保險、性愛與神秘學研究。" },
+  { name: "第九宮",   symbol: "Ⅸ",   desc: "遷移宮・哲學", detail: "高等教育、宗教信仰、哲學與長途旅行。代表對真理的追求、出版著作，以及與外國人的相遇。" },
+  { name: "第十宮",   symbol: "Ⅹ",   desc: "事業宮・聲名", detail: "職業、社會地位與公眾形象。代表你的野心與成就，以及世界如何看待你。星盤中最高點。" },
+  { name: "第十一宮", symbol: "XI",   desc: "福德宮・友誼", detail: "朋友、社群、希望與長遠理想。代表你所屬的團體、貴人關係，以及與他人共同達成目標的能力。" },
+  { name: "第十二宮", symbol: "XII",  desc: "玄祕宮・隱藏", detail: "秘密、潛意識、業力與自我超越。代表隱藏的敵人、心理限制，以及靈性成長。最神祕的宮位。" },
 ];
 
 const READINGS = [
-  (p, s, h) => `${p.name}在${s.name}的光芒照入你的${h.name}，${p.desc}此刻正與${h.desc}的課題深深交織。`,
-  (p, s, h) => `${s.name}的${s.desc.split('・')[1]}氣息，引導著${p.name}流入${h.name}的領域，是時候正視${h.desc}帶給你的訊息。`,
-  (p, s, h) => `${p.desc}在${s.name}能量的包裹下，悄然降臨${h.name}。${h.desc}的主題，正等待你的回應。`,
-  (p, s, h) => `星盤上，${p.name}以${s.name}之姿行過${h.name}——${p.desc}，與${h.desc}共鳴，宇宙正對你低語。`,
-  (p, s, h) => `此刻的${h.name}因${p.name}而活躍，${s.name}的能量讓一切更加清晰。留意${h.desc}，那裡藏著答案。`,
+  (p, s, h) => `演員【${p.name}】正扮演著【${s.name}】的角色，在【${h.name}】的劇情中登場。${p.name}帶著「${p.desc}」的本質，以${s.name}的方式行動，而這一切正發生在${h.desc}的舞台上。`,
+  (p, s, h) => `這齣戲的主角是【${p.name}】，祂穿上了【${s.name}】的戲服，走進了【${h.name}】的場景。問問自己：在${h.desc}這件事上，你是否以「${p.desc}」的方式，展現了${s.name}的能量？`,
+  (p, s, h) => `【${p.name}】是今天的演員，【${s.name}】決定了祂的表演風格，【${h.name}】則是劇情發生的地方。${p.name}的「${p.desc}」透過${s.name}的特質，正在${h.desc}的領域中展開故事。`,
+  (p, s, h) => `宇宙選了【${p.name}】擔綱主演，以【${s.name}】的姿態詮釋，舞台設在【${h.name}】。這個組合告訴你：在${h.desc}的課題上，「${p.desc}」的能量正透過${s.name}的方式向你說話。`,
+  (p, s, h) => `今日劇本：演員【${p.name}】、角色【${s.name}】、場景【${h.name}】。${p.name}象徵「${p.desc}」，${s.name}決定了表達的方式，而${h.desc}正是你此刻需要關注的人生舞台。`,
 ];
 
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
@@ -575,7 +624,32 @@ function rollDice() {
   });
 }
 
+let lastResults = {};
+
+function openDetail(type) {
+  const r = lastResults[type];
+  if (!r) return;
+  document.getElementById('modal-symbol').textContent = r.symbol;
+  document.getElementById('modal-name').textContent = r.name;
+  document.getElementById('modal-desc').textContent = r.desc;
+  document.getElementById('modal-detail').textContent = r.detail || '';
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.remove('open');
+  }
+}
+
 function showReading(r) {
+  lastResults = r;
+  ['planet','sign','house'].forEach(t => {
+    const card = document.getElementById('card-' + t);
+    card.classList.add('has-result');
+    card.onclick = () => openDetail(t);
+    document.getElementById('hint-' + t).textContent = '點擊查看詳細解讀';
+  });
   playRevealSound();
   const fn = pick(READINGS);
   document.getElementById('reading-combo').textContent =
