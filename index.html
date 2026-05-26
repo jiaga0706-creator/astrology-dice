@@ -433,7 +433,17 @@ let audioCtx = null;
 
 function getCtx() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
+}
+
+function warmUp() {
+  const ctx = getCtx();
+  const buf = ctx.createBuffer(1, 1, 22050);
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  src.start(0);
 }
 
 function playRollSound() {
@@ -519,6 +529,7 @@ let rolling = false;
 function rollDice() {
   if (rolling) return;
   rolling = true;
+  warmUp();
   playRollSound();
 
   const btn = document.getElementById('roll-btn');
